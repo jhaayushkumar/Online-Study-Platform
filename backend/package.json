@@ -31,7 +31,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^7.8.14",
     "morgan": "^1.12.1",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "otp-generator": "^4.0.1",
     "stripe": "^22.3.2"
   },
