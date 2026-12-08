@@ -17,7 +17,16 @@ const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 exports.googleLogin = async (req, res) => {
     try {
-        const { token } = req.body;
+        const token = req.body.token || req.body.credential;
+        const requestedAccountType = req.body.accountType || 'Student';
+
+        if (!token) {
+            return res.status(400).json({ success: false, message: 'Google credential is required' });
+        }
+
+        if (!['Student', 'Instructor'].includes(requestedAccountType)) {
+            return res.status(400).json({ success: false, message: 'Invalid account type' });
+        }
 
         // Verify Google token
         const ticket = await client.verifyIdToken({
@@ -45,7 +54,7 @@ exports.googleLogin = async (req, res) => {
                 lastName: family_name || '',
                 email: email,
                 password: null, // Google users don't need password
-                accountType: 'Student', // Default account type
+                accountType: requestedAccountType,
                 additionalDetails: profileDetails._id,
                 approved: true,
                 image: picture,

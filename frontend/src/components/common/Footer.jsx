@@ -13,6 +13,7 @@ import React from "react";
 import { FooterLink2 } from "../../../data/footer-links";
 import { Link } from "react-router-dom";
 import { ImGithub, ImLinkedin2 } from "react-icons/im";
+import { categorySlug } from "../../utils/categorySlug";
 
 
 // Images
@@ -55,7 +56,7 @@ const Footer = () => {
                       key={i}
                       className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200"
                     >
-                      <Link to={ele.toLowerCase()}>{ele}</Link>
+                      <Link to={ele === "About" ? "/about" : `/footer/${ele.toLowerCase()}`}>{ele}</Link>
                     </div>
                   );
                 })}
@@ -80,7 +81,7 @@ const Footer = () => {
                       key={index}
                       className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200"
                     >
-                      <Link to={ele.split(" ").join("-").toLowerCase()}>
+                      <Link to={`/footer/${ele.split(" ").join("-").toLowerCase()}`}>
                         {ele}
                       </Link>
                     </div>
@@ -92,7 +93,7 @@ const Footer = () => {
                 Support
               </h1>
               <div className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200 mt-2">
-                <Link to={"/help-center"}>Help Center</Link>
+                <Link to="/footer/help-center">Help Center</Link>
               </div>
             </div>
 
@@ -108,7 +109,7 @@ const Footer = () => {
                       key={index}
                       className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200"
                     >
-                      <Link to={ele.split(" ").join("-").toLowerCase()}>
+                      <Link to={`/footer/${ele.split(" ").join("-").toLowerCase()}`}>
                         {ele}
                       </Link>
                     </div>
@@ -126,7 +127,7 @@ const Footer = () => {
                       key={index}
                       className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200"
                     >
-                      <Link to={ele.split(" ").join("-").toLowerCase()}>
+                      <Link to={`/footer/${ele.split(" ").join("-").toLowerCase()}`}>
                         {ele}
                       </Link>
                     </div>
@@ -152,7 +153,12 @@ const Footer = () => {
                           key={index}
                           className="text-[14px] cursor-pointer hover:text-richblack-50 transition-all duration-200"
                         >
-                          <Link to={link.link}>{link.title}</Link>
+                          <Link to={ele.title === "Subjects" || ele.title === "Languages"
+                            ? `/catalog/${categorySlug(link.title)}`
+                            : `/footer/${link.link.replace(/^\/+/, "")}`}
+                          >
+                            {link.title}
+                          </Link>
                         </div>
                       );
                     })}
@@ -177,7 +183,7 @@ const Footer = () => {
                   className={` ${BottomFooter.length - 1 === ind ? "" : "border-r border-richblack-700 "}
                    px-3 cursor-pointer hover:text-richblack-50 transition-all duration-200`}
                 >
-                  <Link to={ele.split(" ").join("-").toLocaleLowerCase()}>
+                  <Link to={`/footer/${ele.split(" ").join("-").toLocaleLowerCase()}`}>
                     {ele}
                   </Link>
                 </div>

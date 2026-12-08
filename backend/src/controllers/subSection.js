@@ -10,7 +10,18 @@
 
 const Section = require('../models/section');
 const SubSection = require('../models/subSection');
+const Course = require('../models/course');
+const CourseProgress = require('../models/courseProgress');
 const { uploadImageToCloudinary } = require('../utils/imageUploader');
+const { deleteResourceFromCloudinary } = require('../utils/imageUploader');
+
+const getInstructorSection = async (sectionId, userId) => {
+    const section = await Section.findById(sectionId);
+    if (!section) return { section: null, course: null };
+
+    const course = await Course.findOne({ courseContent: sectionId, instructor: userId });
+    return { section, course };
+};
 
 // Helper function to convert seconds to MM:SS format
 const formatDuration = (durationInSeconds) => {
@@ -28,7 +39,7 @@ exports.createSubSection = async (req, res) => {
         const { title, description, sectionId } = req.body;
 
         // extract video file
-        const videoFile = req.files.video
+        const videoFile = req.files?.video
         // console.log('videoFile ', videoFile)
 
         // validation
@@ -38,6 +49,10 @@ exports.createSubSection = async (req, res) => {
                 message: 'All fields are required'
             })
         }
+
+        const { section, course } = await getInstructorSection(sectionId, req.user.id);
+        if (!section) return res.status(404).json({ success: false, message: 'Section not found' });
+        if (!course) return res.status(403).json({ success: false, message: 'You can only edit your own courses' });
 
         // upload video to cloudinary
         const videoFileDetails = await uploadImageToCloudinary(videoFile, process.env.FOLDER_NAME);
@@ -50,7 +65,7 @@ exports.createSubSection = async (req, res) => {
         // Update the corresponding section with the newly created sub-section
         const updatedSection = await Section.findByIdAndUpdate(
             { _id: sectionId },
-            { $push: { subSection: SubSectionDetails._id } },
+            { $addToSet: { subSection: SubSectionDetails._id } },
             { new: true }
         ).populate("subSection")
 
@@ -80,11 +95,18 @@ exports.updateSubSection = async (req, res) => {
         const { sectionId, subSectionId, title, description } = req.body;
 
         // validation
-        if (!subSectionId) {
+        if (!subSectionId || !sectionId) {
             return res.status(400).json({
                 success: false,
                 message: 'subSection ID is required to update'
             });
+        }
+
+        const { section, course } = await getInstructorSection(sectionId, req.user.id);
+        if (!section) return res.status(404).json({ success: false, message: 'Section not found' });
+        if (!course) return res.status(403).json({ success: false, message: 'You can only edit your own courses' });
+        if (!section.subSection.some((id) => id.toString() === subSectionId)) {
+            return res.status(404).json({ success: false, message: 'Lecture not found in this section' });
         }
 
         // find in DB
@@ -107,15 +129,22 @@ exports.updateSubSection = async (req, res) => {
         }
 
         // upload video to cloudinary
-        if (req.files && req.files.videoFile !== undefined) {
-            const video = req.files.videoFile;
+        const replacementVideo = req.files?.videoFile || req.files?.video;
+        let previousVideoUrl = null;
+        if (replacementVideo) {
+            const video = replacementVideo;
             const uploadDetails = await uploadImageToCloudinary(video, process.env.FOLDER_NAME);
+            previousVideoUrl = subSection.videoUrl;
             subSection.videoUrl = uploadDetails.secure_url;
             subSection.timeDuration = formatDuration(uploadDetails.duration);
         }
 
         // save data to DB
         await subSection.save();
+        if (previousVideoUrl) {
+            try { await deleteResourceFromCloudinary(previousVideoUrl); }
+            catch (cleanupError) { console.error('Could not remove replaced lecture video:', cleanupError); }
+        }
 
         const updatedSection = await Section.findById(sectionId).populate("subSection")
 
@@ -142,6 +171,29 @@ exports.updateSubSection = async (req, res) => {
 exports.deleteSubSection = async (req, res) => {
     try {
         const { subSectionId, sectionId } = req.body
+        if (!subSectionId || !sectionId) {
+            return res.status(400).json({ success: false, message: 'Lecture and section IDs are required' });
+        }
+
+        const { section, course } = await getInstructorSection(sectionId, req.user.id);
+        if (!section) return res.status(404).json({ success: false, message: 'Section not found' });
+        if (!course) return res.status(403).json({ success: false, message: 'You can only edit your own courses' });
+        if (!section.subSection.some((id) => id.toString() === subSectionId)) {
+            return res.status(404).json({ success: false, message: 'Lecture not found in this section' });
+        }
+
+        const existingSubSection = await SubSection.findById(subSectionId);
+        if (!existingSubSection) {
+            return res.status(404).json({ success: false, message: 'Lecture not found' });
+        }
+        try { await deleteResourceFromCloudinary(existingSubSection.videoUrl); }
+        catch (cleanupError) { console.error('Could not remove lecture video:', cleanupError); }
+
+        await CourseProgress.updateMany(
+            { courseID: course._id },
+            { $pull: { completedVideos: subSectionId } }
+        );
+
         await Section.findByIdAndUpdate(
             { _id: sectionId },
             {

@@ -219,7 +219,7 @@ export default function Instructor() {
                       {courses.length > 0 ? 
                         (courses.reduce((acc, course) => {
                           const avgRating = course.ratingAndReviews?.length > 0 
-                            ? course.ratingAndReviews.reduce((sum, review) => sum + review.rating, 0) / course.ratingAndReviews.length
+                            ? course.ratingAndReviews.reduce((sum, review) => sum + (Number(review.rating) || 0), 0) / course.ratingAndReviews.length
                             : 0;
                           return acc + avgRating;
                         }, 0) / courses.length).toFixed(1) 
@@ -255,7 +255,7 @@ export default function Instructor() {
                   const totalStudents = course.studentsEnrolled?.length || 0;
                   const totalReviews = course.ratingAndReviews?.length || 0;
                   const avgRating = totalReviews > 0 
-                    ? (course.ratingAndReviews.reduce((acc, review) => acc + review.rating, 0) / totalReviews).toFixed(1)
+                    ? (course.ratingAndReviews.reduce((acc, review) => acc + (Number(review.rating) || 0), 0) / totalReviews).toFixed(1)
                     : 0;
                   const totalEarnings = course.price * totalStudents;
                   

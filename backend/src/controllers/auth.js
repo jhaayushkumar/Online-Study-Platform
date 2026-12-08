@@ -77,6 +77,13 @@ exports.signup = async (req, res) => {
             });
         }
 
+        if (!['Student', 'Instructor'].includes(accountType)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid account type'
+            });
+        }
+
         if (password !== confirmPassword) {
             return res.status(400).json({
                 success: false,

@@ -21,7 +21,6 @@ import RatingStars from "../components/common/RatingStars"
 import CourseAccordionBar from "../components/core/Course/CourseAccordionBar"
 import CourseDetailsCard from "../components/core/Course/CourseDetailsCard"
 import PaymentMethodModal from "../components/core/Course/PaymentMethodModal"
-import QRPaymentModal from "../components/core/Course/QRPaymentModal"
 import { formatDate } from "../services/formatDate"
 import { fetchCourseDetails } from "../services/operations/courseDetailsAPI"
 import { buyCourse } from "../services/operations/studentFeaturesAPI"
@@ -54,21 +53,23 @@ function CourseDetails() {
   const [response, setResponse] = useState(null)
   const [confirmationModal, setConfirmationModal] = useState(null)
   const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false)
-  const [showQRModal, setShowQRModal] = useState(false)
-  const [paymentData, setPaymentData] = useState(null)
 
   useEffect(() => {
-    // Calling fetchCourseDetails fucntion to fetch the details
+    let cancelled = false;
+    setResponse(null);
     const fectchCourseDetailsData = async () => {
       try {
         const res = await fetchCourseDetails(courseId)
-        // console.log("course details res: ", res)
-        setResponse(res)
+        if (!cancelled) setResponse(res)
       } catch (error) {
         console.log("Could not fetch Course Details")
+        if (!cancelled) {
+          setResponse({ success: false, message: 'Could not load this course. Check your connection and try again.' })
+        }
       }
     }
     fectchCourseDetailsData();
+    return () => { cancelled = true; };
   }, [courseId])
 
   // console.log("response: ", response)
@@ -76,7 +77,7 @@ function CourseDetails() {
   // Calculating Avg Review count
   const [avgReviewCount, setAvgReviewCount] = useState(0)
   useEffect(() => {
-    const count = GetAvgRating(response?.data?.courseDetails.ratingAndReviews)
+    const count = GetAvgRating(response?.data?.courseDetails?.ratingAndReviews)
     setAvgReviewCount(count)
   }, [response])
   // console.log("avgReviewCount: ", avgReviewCount)
@@ -98,7 +99,7 @@ function CourseDetails() {
   useEffect(() => {
     let lectures = 0
     response?.data?.courseDetails?.courseContent?.forEach((sec) => {
-      lectures += sec.subSection.length || 0
+      lectures += sec?.subSection?.length || 0
     })
     setTotalNoOfLectures(lectures)
   }, [response])
@@ -132,6 +133,21 @@ function CourseDetails() {
     )
   }
 
+  const courseDetails = response?.success ? response?.data?.courseDetails : null;
+  if (!courseDetails) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-maxContent flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-3xl font-semibold text-richblack-5">Course unavailable</h1>
+        <p className="max-w-xl text-richblack-300">
+          {response?.message || 'This course could not be loaded. It may be unpublished or temporarily unavailable.'}
+        </p>
+        <button onClick={() => navigate('/')} className="rounded-md bg-yellow-50 px-5 py-2 font-semibold text-richblack-900">
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
 
   // extract course data
   const {
@@ -147,10 +163,21 @@ function CourseDetails() {
     studentsEnrolled,
     createdAt,
     tag
-  } = response?.data?.courseDetails
+  } = courseDetails
+  const isEnrolled = Boolean(user && studentsEnrolled?.some(
+    (studentId) => (studentId?._id || studentId)?.toString() === user?._id?.toString()
+  ))
 
   // Buy Course handler - Show payment method selection
   const handleBuyCourse = () => {
+    if (user?.accountType === ACCOUNT_TYPE.INSTRUCTOR) {
+      toast.error("Instructors cannot purchase courses.")
+      return
+    }
+    if (isEnrolled) {
+      navigate("/dashboard/enrolled-courses")
+      return
+    }
     if (token) {
       setShowPaymentMethodModal(true)
       return
@@ -202,47 +229,14 @@ function CourseDetails() {
     }
   }
 
-  // Handle UPI/QR Payment
-  const handleUPIPayment = async () => {
-    setShowPaymentMethodModal(false)
-    const toastLoadingId = toast.loading("Generating UPI payment...")
-
-    try {
-      const coursesId = [courseId]
-
-      // Create UPI payment order
-      const response = await fetch(`${import.meta.env.VITE_APP_BASE_URL}/payment/createUPIOrder`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ coursesId })
-      })
-
-      const data = await response.json()
-
-      toast.dismiss(toastLoadingId)
-
-      if (data.success) {
-        console.log('UPI Payment Data:', data)
-        // Show QR payment modal
-        setPaymentData(data)
-        setShowQRModal(true)
-      } else {
-        toast.error(data.message || "Could not create UPI payment")
-      }
-    } catch (error) {
-      toast.dismiss(toastLoadingId)
-      console.error("UPI payment error:", error)
-      toast.error("Could not initiate UPI payment. Please try again.")
-    }
-  }
-
   // Add to cart Course handler
   const handleAddToCart = () => {
     if (user && user?.accountType === ACCOUNT_TYPE.INSTRUCTOR) {
       toast.error("You are an Instructor. You can't buy a course.")
+      return
+    }
+    if (isEnrolled) {
+      toast.error("You are already enrolled in this course.")
       return
     }
     if (token) {
@@ -306,8 +300,8 @@ function CourseDetails() {
             {/* will appear only for small size */}
             <div className="flex w-full flex-col gap-4 border-y border-y-richblack-500 py-4 lg:hidden">
               <p className="space-x-3 pb-4 text-3xl font-semibold text-richblack-5">Rs. {price}</p>
-              <button className="yellowButton" onClick={handleBuyCourse}>Buy Now</button>
-              <button onClick={handleAddToCart} className="blackButton">Add to Cart</button>
+              <button className="yellowButton" onClick={handleBuyCourse}>{isEnrolled ? "Go To Course" : "Buy Now"}</button>
+              {!isEnrolled && <button onClick={handleAddToCart} className="blackButton">Add to Cart</button>}
             </div>
           </div>
 
@@ -415,18 +409,6 @@ function CourseDetails() {
         <PaymentMethodModal
           onClose={() => setShowPaymentMethodModal(false)}
           onSelectCard={handleCardPayment}
-          onSelectUPI={handleUPIPayment}
-        />
-      )}
-      {showQRModal && paymentData && (
-        <QRPaymentModal
-          onClose={() => setShowQRModal(false)}
-          amount={paymentData.amount}
-          courseName={paymentData.courseNames?.join(', ') || courseName}
-          orderId={paymentData.orderId}
-          upiIntent={paymentData.upiIntent}
-          coursesId={paymentData.coursesId}
-          upiId={paymentData.upiId}
         />
       )}
     </>

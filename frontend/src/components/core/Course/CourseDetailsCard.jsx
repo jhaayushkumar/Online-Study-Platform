@@ -10,7 +10,6 @@ import { FaShareSquare } from "react-icons/fa"
 import { addToCart } from "../../../slices/cartSlice"
 import { ACCOUNT_TYPE } from "../../../utils/constants"
 import Img from './../../common/Img';
-import PaymentQRModal from './PaymentQRModal';
 
 
 function CourseDetailsCard({ course, setConfirmationModal, handleBuyCourse }) {
@@ -18,7 +17,6 @@ function CourseDetailsCard({ course, setConfirmationModal, handleBuyCourse }) {
   const { token } = useSelector((state) => state.auth)
   const navigate = useNavigate()
   const dispatch = useDispatch()
-  const [showQRModal, setShowQRModal] = useState(false)
 
   const {
     thumbnail: ThumbnailImage,
@@ -50,31 +48,9 @@ function CourseDetailsCard({ course, setConfirmationModal, handleBuyCourse }) {
     })
   }
 
-  const handleQRPayment = () => {
-    if (!user) {
-      setConfirmationModal({
-        text1: "You are not logged in!",
-        text2: "Please login to buy the course",
-        btn1Text: "Login",
-        btn2Text: "Cancel",
-        btn1Handler: () => navigate("/login"),
-        btn2Handler: () => setConfirmationModal(null),
-      })
-      return
-    }
-    if (user?.accountType === ACCOUNT_TYPE.INSTRUCTOR) {
-      toast.error("You are an Instructor. You can't buy a course.")
-      return
-    }
-    setShowQRModal(true)
-  }
-
-  const handlePaymentComplete = () => {
-    setShowQRModal(false)
-    handleBuyCourse()
-  }
-
-  // console.log("Student already enrolled ", course?.studentsEnroled, user?._id)
+  const isEnrolled = Boolean(user && course?.studentsEnrolled?.some(
+    (studentId) => (studentId?._id || studentId)?.toString() === user?._id?.toString()
+  ))
 
   return (
     <>
@@ -96,16 +72,16 @@ function CourseDetailsCard({ course, setConfirmationModal, handleBuyCourse }) {
             <button
               className="yellowButton outline-none"
               onClick={
-                user && course?.studentsEnrolled.includes(user?._id)
+                isEnrolled
                   ? () => navigate("/dashboard/enrolled-courses")
                   : handleBuyCourse
               }
             >
-              {user && course?.studentsEnrolled.includes(user?._id)
+              {isEnrolled
                 ? "Go To Course"
                 : "Buy Now"}
             </button>
-            {(!user || !course?.studentsEnrolled.includes(user?._id)) && (
+            {!isEnrolled && (
               <button onClick={handleAddToCart} className="blackButton outline-none">
                 Add to Cart
               </button>
@@ -143,15 +119,6 @@ function CourseDetailsCard({ course, setConfirmationModal, handleBuyCourse }) {
         </div>
       </div>
 
-      {/* Payment QR Modal */}
-      {showQRModal && (
-        <PaymentQRModal
-          onClose={() => setShowQRModal(false)}
-          onPaymentComplete={handlePaymentComplete}
-          amount={CurrentPrice}
-          courseName={course?.courseName}
-        />
-      )}
     </>
   )
 }
