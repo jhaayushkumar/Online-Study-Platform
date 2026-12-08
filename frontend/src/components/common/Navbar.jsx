@@ -9,13 +9,14 @@
  * and desktop layouts with separate profile dropdown components.
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Link, matchPath, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
 import { NavbarLinks } from "../../../data/navbar-links"
 import studyNotionLogo from '../../assets/Logo/Logo-Full-Light.png'
 import { fetchCourseCategories } from './../../services/operations/courseDetailsAPI';
+import { categorySlug } from '../../utils/categorySlug';
 
 import ProfileDropDown from '../core/Auth/ProfileDropDown'
 import MobileProfileDropDown from '../core/Auth/MobileProfileDropDown'
@@ -69,28 +70,23 @@ const Navbar = () => {
 
     // when user scroll down , we will hide navbar , and if suddenly scroll up , we will show navbar 
     const [showNavbar, setShowNavbar] = useState('top');
-    const [lastScrollY, setLastScrollY] = useState(0);
+    const lastScrollY = useRef(0);
     useEffect(() => {
-        window.addEventListener('scroll', controlNavbar);
+        const controlNavbar = () => {
+            if (window.scrollY > 200) {
+                setShowNavbar(window.scrollY > lastScrollY.current ? 'hide' : 'show');
+            } else {
+                setShowNavbar('top');
+            }
+            lastScrollY.current = window.scrollY;
+        };
+
+        window.addEventListener('scroll', controlNavbar, { passive: true });
 
         return () => {
             window.removeEventListener('scroll', controlNavbar);
         }
-    },)
-
-    // control Navbar
-    const controlNavbar = () => {
-        if (window.scrollY > 200) {
-            if (window.scrollY > lastScrollY)
-                setShowNavbar('hide')
-
-            else setShowNavbar('show')
-        }
-
-        else setShowNavbar('top')
-
-        setLastScrollY(window.scrollY);
-    }
+    }, [])
 
 
 
@@ -131,10 +127,7 @@ const Navbar = () => {
                                                         <>
                                                             {subLinks?.map((subLink, i) => (
                                                                 <Link
-                                                                    to={`/catalog/${subLink.name
-                                                                        .split(" ")
-                                                                        .join("-")
-                                                                        .toLowerCase()}`}
+                                                                    to={`/catalog/${categorySlug(subLink.name)}`}
                                                                     className="rounded-lg bg-transparent py-4 pl-4 hover:bg-richblack-50"
                                                                     key={i}
                                                                 >

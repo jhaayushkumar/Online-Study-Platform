@@ -1,9 +1,8 @@
 import React from 'react';
 import { RiVisaLine, RiMastercardLine } from 'react-icons/ri';
-import { SiGooglepay, SiPhonepe, SiPaytm } from 'react-icons/si';
 import { IoClose } from 'react-icons/io5';
 
-const PaymentMethodModal = ({ onClose, onSelectCard, onSelectUPI }) => {
+const PaymentMethodModal = ({ onClose, onSelectCard }) => {
     return (
         <div className="fixed inset-0 z-[1000] grid place-items-center overflow-auto bg-white bg-opacity-10 backdrop-blur-sm">
             <div className="w-11/12 max-w-lg rounded-lg border border-richblack-400 bg-richblack-800 p-6">
@@ -44,27 +43,23 @@ const PaymentMethodModal = ({ onClose, onSelectCard, onSelectUPI }) => {
                     </button>
 
                     {/* UPI/QR Payment Option */}
-                    <button
-                        onClick={onSelectUPI}
-                        className="w-full p-6 rounded-lg border-2 border-richblack-600 hover:border-yellow-50 bg-richblack-700 hover:bg-richblack-600 transition-all group"
-                    >
+                    <div aria-describedby="upi-unavailable" className="w-full rounded-lg border-2 border-richblack-600 bg-richblack-700 p-6 opacity-60">
                         <div className="flex items-center justify-between">
                             <div className="text-left">
                                 <h3 className="text-xl font-semibold text-richblack-5 mb-2">
                                     📱 UPI / QR Payment
                                 </h3>
                                 <p className="text-sm text-richblack-300">
-                                    Google Pay, PhonePe, Paytm, Any UPI App
+                                    Temporarily unavailable
                                 </p>
                             </div>
-                            <div className="flex gap-2">
-                                <SiGooglepay className="text-3xl text-richblack-300" />
-                                <SiPhonepe className="text-3xl text-richblack-300" />
-                                <SiPaytm className="text-3xl text-richblack-300" />
-                            </div>
                         </div>
-                    </button>
+                    </div>
                 </div>
+
+                <p id="upi-unavailable" className="mt-2 text-center text-xs text-richblack-300">
+                    UPI will return after payment verification is enabled. Card payments are available now.
+                </p>
 
                 {/* Info */}
                 <div className="mt-6 p-4 bg-richblack-700 rounded-lg">

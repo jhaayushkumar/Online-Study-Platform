@@ -22,6 +22,23 @@ function convertSecondsToDuration(totalSeconds) {
   }
 }
 
+function convertDurationToSeconds(duration) {
+  if (typeof duration === 'number' && Number.isFinite(duration)) return duration;
+  if (typeof duration !== 'string' || !duration.trim()) return 0;
+
+  const parts = duration.trim().split(':').map(Number);
+  if (parts.length === 2 && parts.every(Number.isFinite)) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3 && parts.every(Number.isFinite)) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+
+  const seconds = Number(duration);
+  return Number.isFinite(seconds) ? seconds : 0;
+}
+
 module.exports = {
   convertSecondsToDuration,
+  convertDurationToSeconds,
 }

@@ -74,7 +74,10 @@ export const fetchCourseDetails = async (courseId) => {
     result = response.data
   } catch (error) {
     console.log("COURSE_DETAILS_API API ERROR............", error)
-    result = error.response.data
+    result = error.response?.data || {
+      success: false,
+      message: 'Could not load this course. Check your connection and try again.'
+    }
     // toast.error(error.response.data.message);
   }
   // toast.dismiss(toastId)

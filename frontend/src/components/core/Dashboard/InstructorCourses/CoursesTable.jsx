@@ -50,7 +50,7 @@ export default function CoursesTable({ courses, setCourses, loading, setLoading 
     const totalStudents = course.studentsEnrolled?.length || 0;
     const totalReviews = course.ratingAndReviews?.length || 0;
     const avgRating = totalReviews > 0 
-      ? (course.ratingAndReviews.reduce((acc, review) => acc + review.rating, 0) / totalReviews).toFixed(1)
+      ? (course.ratingAndReviews.reduce((acc, review) => acc + (Number(review.rating) || 0), 0) / totalReviews).toFixed(1)
       : 0;
     
     // Mock data for views, likes, dislikes (in real app, this would come from backend)

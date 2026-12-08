@@ -12,9 +12,10 @@ const Profile = require('../models/profile');
 const User = require('../models/user');
 const CourseProgress = require('../models/courseProgress')
 const Course = require('../models/course')
+const RatingAndReview = require('../models/ratingAndReview')
 
 const { uploadImageToCloudinary, deleteResourceFromCloudinary } = require('../utils/imageUploader');
-const { convertSecondsToDuration } = require('../utils/secToDuration')
+const { convertSecondsToDuration, convertDurationToSeconds } = require('../utils/secToDuration')
 
 exports.updateProfile = async (req, res) => {
     try {
@@ -80,6 +81,15 @@ exports.deleteAccount = async (req, res) => {
                 $pull: { studentsEnrolled: userId }
             })
         }
+
+        const userReviews = await RatingAndReview.find({ user: userId }).select('_id course');
+        for (const review of userReviews) {
+            await Course.findByIdAndUpdate(review.course, {
+                $pull: { ratingAndReviews: review._id }
+            });
+        }
+        await RatingAndReview.deleteMany({ user: userId });
+        await CourseProgress.deleteMany({ userId });
 
         await Profile.findByIdAndDelete(userDetails.additionalDetails);
         await User.findByIdAndDelete(userId);
@@ -243,7 +253,7 @@ exports.getEnrolledCourses = async (req, res) => {
             for (var j = 0; j < userDetails.courses[i].courseContent.length; j++) {
                 totalDurationInSeconds += userDetails.courses[i].courseContent[
                     j
-                ].subSection.reduce((acc, curr) => acc + parseInt(curr.timeDuration), 0)
+                ].subSection.reduce((acc, curr) => acc + convertDurationToSeconds(curr.timeDuration), 0)
 
                 userDetails.courses[i].totalDuration = convertSecondsToDuration(totalDurationInSeconds)
                 SubsectionLength += userDetails.courses[i].courseContent[j].subSection.length

@@ -1,156 +1,108 @@
-/**
- * @file MobileProfileDropDown.jsx
- * @description Mobile navigation dropdown menu for logged-in users
- * @module components/core/Auth/MobileProfileDropDown
- * 
- * Renders a compact profile dropdown for mobile devices with navigation
- * links to dashboard, home, catalog, about, contact, and logout option.
- * Only visible on small screens, complementing the desktop ProfileDropDown.
- * Uses click-outside hook to close when tapping elsewhere.
- */
-
-import { useRef, useState, useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Link, useNavigate } from "react-router-dom"
 
 import useOnClickOutside from "../../../hooks/useOnClickOutside"
-import Img from './../../common/Img';
-
+import Img from "../../common/Img"
 import { logout } from "../../../services/operations/authAPI"
-
+import { fetchCourseCategories } from "../../../services/operations/courseDetailsAPI"
+import { categorySlug } from "../../../utils/categorySlug"
 
 import { VscDashboard, VscSignOut } from "react-icons/vsc"
 import { AiOutlineCaretDown, AiOutlineHome } from "react-icons/ai"
 import { MdOutlineContactPhone } from "react-icons/md"
 import { TbMessage2Plus } from "react-icons/tb"
 import { PiNotebook } from "react-icons/pi"
-import { fetchCourseCategories } from './../../../services/operations/courseDetailsAPI';
-
-
-// const CatalogDropDown = ({ subLinks }) => {
-//     if (!subLinks) return
-
-//     return (
-//         <div>
-
-//         </div>
-//     )
-// }
-
 
 export default function MobileProfileDropDown() {
     const { user } = useSelector((state) => state.profile)
-    if (!user) return null
-    // console.log('user data from store = ', user )
-
     const dispatch = useDispatch()
     const navigate = useNavigate()
     const ref = useRef(null)
+    const [open, setOpen] = useState(false)
+    const [catalogOpen, setCatalogOpen] = useState(false)
+    const [subLinks, setSubLinks] = useState([])
+    const [loading, setLoading] = useState(false)
 
     useOnClickOutside(ref, () => setOpen(false))
 
-
-    const [open, setOpen] = useState(false)
-    const [subLinks, setSubLinks] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-
-    const fetchSublinks = async () => {
-        try {
-            setLoading(true)
-            const res = await fetchCourseCategories();
-            // const result = await apiConnector("GET", categories.CATEGORIES_API);
-            // const result = await apiConnector('GET', 'http://localhost:4000/api/v1/course/showAllCategories');
-            // console.log("Printing Sublinks result:", result);
-            setSubLinks(res);
-        }
-        catch (error) {
-            console.log("Could not fetch the category list = ", error);
-        }
-        setLoading(false)
-    }
-
-    // console.log('data of store  = ', useSelector((state)=> state))
-
-
     useEffect(() => {
-        fetchSublinks();
-    }, [])
+        if (!user) return
+        const fetchSublinks = async () => {
+            setLoading(true)
+            try {
+                setSubLinks(await fetchCourseCategories())
+            } catch (error) {
+                console.log("Could not fetch the category list = ", error)
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchSublinks()
+    }, [user])
 
+    if (!user) return null
 
     return (
-
-        // only for small devices
-
-        <button className="relative sm:hidden" onClick={() => setOpen(true)}>
-            <div className="flex items-center gap-x-1">
+        <div className="relative sm:hidden" ref={ref}>
+            <button
+                type="button"
+                aria-label="Open profile menu"
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+                className="flex items-center gap-x-1"
+            >
                 <Img
-                    src={user?.image}
-                    alt={`profile-${user?.firstName}`}
-                    className={'aspect-square w-[30px] rounded-full object-cover'}
+                    src={user.image}
+                    alt={`profile-${user.firstName}`}
+                    className="aspect-square w-[30px] rounded-full object-cover"
                 />
                 <AiOutlineCaretDown className="text-sm text-richblack-100" />
-            </div>
-
+            </button>
 
             {open && (
-                <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute min-w-[120px] top-[118%] right-0 z-[1000] divide-y-[1px] divide-richblack-700 overflow-hidden rounded-lg border-[1px] border-richblack-700 bg-richblack-800"
-                    ref={ref}
-                >
-                    <Link to="/dashboard/my-profile" onClick={() => setOpen(false)}>
-                        <div className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100">
-                            <VscDashboard className="text-lg" />
-                            Dashboard
-                        </div>
+                <div className="absolute right-0 top-[118%] z-[1000] min-w-[180px] divide-y divide-richblack-700 overflow-hidden rounded-lg border border-richblack-700 bg-richblack-800">
+                    <Link to="/dashboard/my-profile" onClick={() => setOpen(false)} className="flex items-center gap-x-2 px-3 py-2.5 text-sm text-richblack-100">
+                        <VscDashboard className="text-lg" />Dashboard
                     </Link>
-
-
-                    <Link to='/' onClick={() => setOpen(false)}>
-                        <div className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100 border-y border-richblack-700 ">
-                            <AiOutlineHome className="text-lg" />
-                            Home
-                        </div>
+                    <Link to="/" onClick={() => setOpen(false)} className="flex items-center gap-x-2 border-y border-richblack-700 px-3 py-2.5 text-sm text-richblack-100">
+                        <AiOutlineHome className="text-lg" />Home
                     </Link>
-
-                    <Link to='/' onClick={() => setOpen(false)}>
-                        <div className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100">
-                            <PiNotebook className="text-lg" />
-                            Catalog
+                    <button type="button" onClick={() => setCatalogOpen((value) => !value)} className="flex w-full items-center gap-x-2 px-3 py-2.5 text-left text-sm text-richblack-100">
+                        <PiNotebook className="text-lg" />Catalog
+                    </button>
+                    {catalogOpen && (
+                        <div className="max-h-52 overflow-y-auto bg-richblack-900">
+                            {loading ? <p className="px-3 py-2 text-xs text-richblack-300">Loading categories…</p> : subLinks.length ? subLinks.map((category) => (
+                                <Link
+                                    key={category._id}
+                                    to={`/catalog/${categorySlug(category.name)}`}
+                                    onClick={() => setOpen(false)}
+                                    className="block px-4 py-2 text-sm text-richblack-200 hover:bg-richblack-700"
+                                >
+                                    {category.name}
+                                </Link>
+                            )) : <p className="px-3 py-2 text-xs text-richblack-300">No categories available</p>}
                         </div>
+                    )}
+                    <Link to="/about" onClick={() => setOpen(false)} className="flex items-center gap-x-2 border-y border-richblack-700 px-3 py-2.5 text-sm text-richblack-100">
+                        <TbMessage2Plus className="text-lg" />About Us
                     </Link>
-
-                    <Link to='/about' onClick={() => setOpen(false)}>
-                        <div className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100 border-y border-richblack-700 ">
-                            <TbMessage2Plus className="text-lg" />
-                            About Us
-                        </div>
+                    <Link to="/contact" onClick={() => setOpen(false)} className="flex items-center gap-x-2 px-3 py-2.5 text-sm text-richblack-100">
+                        <MdOutlineContactPhone className="text-lg" />Contact Us
                     </Link>
-
-                    <Link to='/contact' onClick={() => setOpen(false)}>
-                        <div className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100 ">
-                            <MdOutlineContactPhone className="text-lg" />
-                            Contact Us
-                        </div>
-                    </Link>
-
-                    <div
+                    <button
+                        type="button"
                         onClick={() => {
                             dispatch(logout(navigate))
                             setOpen(false)
                         }}
-                        className="flex w-full items-center gap-x-1 py-[10px] px-[12px] text-sm text-richblack-100"
+                        className="flex w-full items-center gap-x-2 px-3 py-2.5 text-left text-sm text-richblack-100"
                     >
-                        <VscSignOut className="text-lg" />
-                        Logout
-                    </div>
-
-
-                    {/* <CatalogDropDown subLinks={subLinks} /> */}
-
+                        <VscSignOut className="text-lg" />Logout
+                    </button>
                 </div>
             )}
-        </button>
+        </div>
     )
 }

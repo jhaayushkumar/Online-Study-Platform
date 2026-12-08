@@ -14,9 +14,11 @@ const Category = require('../models/category');
 const Section = require('../models/section')
 const SubSection = require('../models/subSection')
 const CourseProgress = require('../models/courseProgress')
+const RatingAndReview = require('../models/ratingAndReview')
+const mongoose = require('mongoose')
 
 const { uploadImageToCloudinary, deleteResourceFromCloudinary } = require('../utils/imageUploader');
-const { convertSecondsToDuration } = require("../utils/secToDuration")
+const { convertSecondsToDuration, convertDurationToSeconds } = require("../utils/secToDuration")
 
 exports.createCourse = async (req, res) => {
     try {
@@ -87,7 +89,7 @@ exports.createCourse = async (req, res) => {
 
 exports.getAllCourses = async (req, res) => {
     try {
-        const allCourses = await Course.find({},
+        const allCourses = await Course.find({ status: 'Published' },
             {
                 courseName: true, courseDescription: true, price: true, thumbnail: true, instructor: true,
                 ratingAndReviews: true, studentsEnrolled: true
@@ -119,7 +121,7 @@ exports.getCourseDetails = async (req, res) => {
     try {
         const { courseId } = req.body;
 
-        const courseDetails = await Course.findOne({ _id: courseId })
+        const courseDetails = await Course.findOne({ _id: courseId, status: 'Published' })
             .populate({
                 path: "instructor",
                 populate: { path: "additionalDetails" },
@@ -142,7 +144,7 @@ exports.getCourseDetails = async (req, res) => {
         let totalDurationInSeconds = 0
         courseDetails.courseContent.forEach((content) => {
             content.subSection.forEach((subSection) => {
-                const timeDurationInSeconds = parseInt(subSection.timeDuration)
+                const timeDurationInSeconds = convertDurationToSeconds(subSection.timeDuration)
                 totalDurationInSeconds += timeDurationInSeconds
             })
         })
@@ -197,10 +199,22 @@ exports.getFullCourseDetails = async (req, res) => {
             })
         }
 
+        const instructorId = courseDetails.instructor?._id?.toString() || courseDetails.instructor?.toString();
+        const isCourseInstructor = instructorId === userId;
+        const isEnrolledStudent = courseDetails.studentsEnrolled.some(
+            (studentId) => studentId.toString() === userId
+        );
+        if (!isCourseInstructor && !isEnrolledStudent && req.user.accountType !== 'Admin') {
+            return res.status(403).json({
+                success: false,
+                message: 'You must be enrolled in this course to view its lectures'
+            });
+        }
+
         let totalDurationInSeconds = 0
         courseDetails.courseContent.forEach((content) => {
             content.subSection.forEach((subSection) => {
-                const timeDurationInSeconds = parseInt(subSection.timeDuration)
+                const timeDurationInSeconds = convertDurationToSeconds(subSection.timeDuration)
                 totalDurationInSeconds += timeDurationInSeconds
             })
         })
@@ -233,24 +247,48 @@ exports.editCourse = async (req, res) => {
             return res.status(404).json({ error: "Course not found" })
         }
 
-        if (req.files) {
+        if (course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({ success: false, message: 'You can only edit your own courses' });
+        }
+
+        let previousThumbnail = null;
+        if (req.files?.thumbnailImage) {
             const thumbnail = req.files.thumbnailImage
+            previousThumbnail = course.thumbnail;
             const thumbnailImage = await uploadImageToCloudinary(thumbnail, process.env.FOLDER_NAME)
             course.thumbnail = thumbnailImage.secure_url
         }
 
-        for (const key in updates) {
-            if (updates.hasOwnProperty(key)) {
-                if (key === "tag" || key === "instructions") {
-                    course[key] = JSON.parse(updates[key])
-                } else {
-                    course[key] = updates[key]
-                }
+        const previousCategory = course.category?.toString();
+        const editableFields = new Set([
+            'courseName', 'courseDescription', 'whatYouWillLearn', 'price',
+            'category', 'tag', 'instructions', 'status'
+        ]);
+        for (const [key, value] of Object.entries(updates)) {
+            if (!editableFields.has(key)) continue;
+            if (key === 'tag' || key === 'instructions') {
+                course[key] = typeof value === 'string' ? JSON.parse(value) : value;
+            } else {
+                course[key] = value;
+            }
+        }
+
+        if (course.category?.toString() !== previousCategory) {
+            if (!mongoose.Types.ObjectId.isValid(String(course.category)) || !await Category.exists({ _id: course.category })) {
+                return res.status(400).json({ success: false, message: 'Category not found' });
             }
         }
 
         course.updatedAt = Date.now();
         await course.save()
+        if (course.category?.toString() !== previousCategory) {
+            await Category.updateMany({ courses: courseId }, { $pull: { courses: courseId } });
+            await Category.findByIdAndUpdate(course.category, { $addToSet: { courses: courseId } });
+        }
+        if (previousThumbnail) {
+            try { await deleteResourceFromCloudinary(previousThumbnail); }
+            catch (cleanupError) { console.error('Could not remove replaced course thumbnail:', cleanupError); }
+        }
 
         const updatedCourse = await Course.findOne({ _id: courseId })
             .populate({
@@ -310,6 +348,10 @@ exports.deleteCourse = async (req, res) => {
             return res.status(404).json({ message: "Course not found" })
         }
 
+        if (course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({ success: false, message: 'You can only delete your own courses' });
+        }
+
         const studentsEnrolled = course.studentsEnrolled
         for (const studentId of studentsEnrolled) {
             await User.findByIdAndUpdate(studentId, {
@@ -317,7 +359,18 @@ exports.deleteCourse = async (req, res) => {
             })
         }
 
-        await deleteResourceFromCloudinary(course?.thumbnail);
+        const progressIds = await CourseProgress.find({ courseID: courseId }).distinct('_id');
+        if (progressIds.length) {
+            await User.updateMany(
+                { courseProgress: { $in: progressIds } },
+                { $pull: { courseProgress: { $in: progressIds } } }
+            );
+        }
+        await CourseProgress.deleteMany({ courseID: courseId });
+        await RatingAndReview.deleteMany({ _id: { $in: course.ratingAndReviews } });
+
+        try { await deleteResourceFromCloudinary(course?.thumbnail); }
+        catch (cleanupError) { console.error('Could not remove course thumbnail:', cleanupError); }
 
         const courseSections = course.courseContent
         for (const sectionId of courseSections) {
@@ -327,7 +380,8 @@ exports.deleteCourse = async (req, res) => {
                 for (const subSectionId of subSections) {
                     const subSection = await SubSection.findById(subSectionId)
                     if (subSection) {
-                        await deleteResourceFromCloudinary(subSection.videoUrl)
+                        try { await deleteResourceFromCloudinary(subSection.videoUrl); }
+                        catch (cleanupError) { console.error('Could not remove lecture video:', cleanupError); }
                     }
                     await SubSection.findByIdAndDelete(subSectionId)
                 }
@@ -336,6 +390,8 @@ exports.deleteCourse = async (req, res) => {
         }
 
         await Course.findByIdAndDelete(courseId)
+        await Category.updateMany({ courses: courseId }, { $pull: { courses: courseId } });
+        await User.findByIdAndUpdate(course.instructor, { $pull: { courses: courseId } });
 
         return res.status(200).json({
             success: true,

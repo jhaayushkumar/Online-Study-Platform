@@ -109,9 +109,11 @@ exports.getCategoryPageDetails = async (req, res) => {
         }
 
         // Get random different category
-        const randomCategoryId = categoriesExceptSelected[getRandomInt(categoriesExceptSelected.length)]._id;
-        
-        const differentCategory = await Category.findById(randomCategoryId)
+        const randomCategory = categoriesExceptSelected.length
+            ? categoriesExceptSelected[getRandomInt(categoriesExceptSelected.length)]
+            : null;
+
+        const differentCategory = randomCategory ? await Category.findById(randomCategory._id)
             .populate({
                 path: "courses",
                 match: { status: "Published" },
@@ -120,7 +122,7 @@ exports.getCategoryPageDetails = async (req, res) => {
                 options: { limit: 10 } // Limit courses
             })
             .lean()
-            .exec();
+            .exec() : null;
 
         // Simplified most selling - just use selected category courses sorted
         const mostSellingCourses = [...selectedCategory.courses]
