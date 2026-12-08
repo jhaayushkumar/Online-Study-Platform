@@ -24,21 +24,13 @@ const Dashboard = () => {
     const location = useLocation();
 
 
-    if (profileLoading || authLoading) {
-        return (
-            <div className='mt-10'>
-                <Loading />
-            </div>
-        )
-    }
-
     // Redirect to appropriate dashboard based on account type
     useEffect(() => {
         console.log("Dashboard - Current path:", location.pathname);
         console.log("Dashboard - User:", user);
         console.log("Dashboard - User accountType:", user?.accountType);
         
-        if (user && location.pathname === '/dashboard') {
+        if (!profileLoading && !authLoading && user && location.pathname === '/dashboard') {
             if (user.accountType === ACCOUNT_TYPE.INSTRUCTOR) {
                 console.log("Dashboard - Redirecting to instructor dashboard");
                 navigate('/dashboard/instructor');
@@ -47,12 +39,20 @@ const Dashboard = () => {
                 navigate('/dashboard/my-profile');
             }
         }
-    }, [user, location.pathname, navigate]);
+    }, [user, location.pathname, navigate, profileLoading, authLoading]);
 
     // Scroll to the top of the page when the component mounts
     useEffect(() => {
         window.scrollTo(0, 0);
     }, [])
+
+    if (profileLoading || authLoading) {
+        return (
+            <div className='mt-10'>
+                <Loading />
+            </div>
+        )
+    }
 
     return (
         <div className='relative flex min-h-[calc(100vh-3.5rem)] '>

@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useState } from "react"
-import { useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 
 // import CourseCard from "../components/Catalog/CourseCard"
 // import CourseSlider from "../components/Catalog/CourseSlider"
@@ -21,6 +21,7 @@ import Loading from './../components/common/Loading';
 
 import { getCatalogPageData } from '../services/operations/pageAndComponentData'
 import { fetchCourseCategories } from './../services/operations/courseDetailsAPI';
+import { categorySlug } from './../utils/categorySlug';
 
 
 
@@ -32,42 +33,81 @@ function Catalog() {
     const [catalogPageData, setCatalogPageData] = useState(null)
     const [categoryId, setCategoryId] = useState("")
     const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState('');
 
     // Fetch All Categories
     useEffect(() => {
+        let cancelled = false;
+        setCategoryId("");
+        setCatalogPageData(null);
+        setLoading(true);
+        setLoadError("");
+
         const fetchCategoryId = async () => {
             try {
                 const res = await fetchCourseCategories();
-                const category_id = res.filter(
-                    (ct) => ct.name.split(" ").join("-").toLowerCase() === catalogName
-                )[0]._id
-                setCategoryId(category_id)
+                if (cancelled) return;
+                const category = res.find(
+                    (ct) => categorySlug(ct.name) === catalogName
+                );
+                if (!category) {
+                    setLoadError('We could not find that catalog category.');
+                    setLoading(false);
+                    return;
+                }
+                setLoadError('');
+                setCategoryId(category._id)
             } catch (error) {
+                if (cancelled) return;
                 console.log("Could not fetch Categories.", error)
+                setLoadError('Catalog categories could not be loaded. Please try again.');
+                setLoading(false);
             }
         }
         fetchCategoryId();
+        return () => { cancelled = true; };
     }, [catalogName])
 
 
     useEffect(() => {
+        let cancelled = false;
         const fetchCatalogData = async () => {
             if (categoryId) {
                 setLoading(true)
                 try {
                     const res = await getCatalogPageData(categoryId)
+                    if (cancelled) return;
+                    if (!res?.selectedCategory) {
+                        setLoadError('There are no published courses in this category yet.');
+                        setCatalogPageData(null);
+                        return;
+                    }
+                    setLoadError('');
                     setCatalogPageData(res)
                 } catch (error) {
+                    if (cancelled) return;
                     console.log(error)
+                    setLoadError('Catalog courses could not be loaded. Please try again.');
+                } finally {
+                    if (!cancelled) setLoading(false)
                 }
-                setLoading(false)
             }
         }
         fetchCatalogData();
+        return () => { cancelled = true; };
     }, [categoryId])
 
     // console.log('======================================= ', catalogPageData)
     // console.log('categoryId ==================================== ', categoryId)
+
+    if (loadError) {
+        return (
+            <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
+                <p className="text-xl text-richblack-100">{loadError}</p>
+                <Link to="/" className="rounded-md bg-yellow-50 px-5 py-2 font-semibold text-richblack-900">Back to Home</Link>
+            </div>
+        );
+    }
 
     if (loading || !catalogPageData) {
         return (

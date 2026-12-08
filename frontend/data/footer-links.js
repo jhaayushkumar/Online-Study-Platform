@@ -2,7 +2,7 @@ export const FooterLink2 = [
   {
     title: "Subjects",
     links: [
-      { title: "Al", link: "/al" },
+      { title: "AI", link: "/ai" },
       { title: "Cloud Computing", link: "/cloud-computing" },
       { title: "Code Foundations", link: "/code-foundations" },
       { title: "Computer Science", link: "/computer-science" },
@@ -25,10 +25,10 @@ export const FooterLink2 = [
     title: "Languages",
     links: [
       { title: "Bash", link: "/bash" },
-      { title: "C++", link: "/c++" },
-      { title: "C#", link: "/csharp" },
+      { title: "C++", link: "/c-plus-plus" },
+      { title: "C#", link: "/c-sharp" },
       { title: "Go", link: "/go" },
-      { title: "HTML & CSS", link: "/html-css" },
+      { title: "HTML & CSS", link: "/html-and-css" },
       { title: "Java", link: "/java" },
       { title: "JavaScript", link: "/javascript" },
       { title: "Kotlin", link: "/kotlin" },
@@ -47,7 +47,6 @@ export const FooterLink2 = [
         {title: "Career services", link: "/career-services"},
         {title: "Interview prep", link: "/interview-prep"},
         {title: "Professional certification", link: "/professional-certification"},
-        {title: "-", link: "/hi"},
         {title: "Full Catalog", link: "/full-catalog"},
         {title: "Beta Content", link: "/beta-content"}
     ]

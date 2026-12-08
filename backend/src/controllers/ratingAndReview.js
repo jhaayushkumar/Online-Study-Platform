@@ -22,10 +22,11 @@ exports.createRating = async (req, res) => {
         const userId = req.user.id;
 
         // validation
-        if (!rating || !review || !courseId) {
+        const numericRating = Number(rating);
+        if (!review || !courseId || !Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
             return res.status(401).json({
                 success: false,
-                message: "All fileds are required"
+                message: "A review, course ID, and rating from 1 to 5 are required"
             });
         }
 
@@ -58,7 +59,7 @@ exports.createRating = async (req, res) => {
 
         // create entry in DB
         const ratingReview = await RatingAndReview.create({
-            user:userId, course:courseId, rating, review
+            user:userId, course:courseId, rating: numericRating, review
         });
 
 
@@ -110,7 +111,11 @@ exports.getAverageRating = async (req, res) => {
                 {
                     $group:{
                         _id:null,
-                        averageRating: { $avg: "$rating"},
+                        averageRating: {
+                            $avg: {
+                                $convert: { input: "$rating", to: "double", onError: 0, onNull: 0 }
+                            }
+                        },
                     }
                 }
             ])

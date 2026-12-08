@@ -28,17 +28,43 @@ exports.uploadImageToCloudinary = async (file, folder, height, quality) => {
 
 
 
-// Function to delete a resource by public ID
+// Stored model fields contain Cloudinary URLs. The destroy API requires the
+// resource's public ID and resource type, so derive both from Cloudinary URLs.
 exports.deleteResourceFromCloudinary = async (url) => {
     if (!url) return;
 
     try {
-        const result = await cloudinary.uploader.destroy(url);
-        console.log(`Deleted resource with public ID: ${url}`);
-        console.log('Delete Resourse result = ', result)
+        const parsedUrl = new URL(url);
+        if (!parsedUrl.hostname.endsWith('cloudinary.com')) return;
+
+        const segments = parsedUrl.pathname.split('/').filter(Boolean);
+        const uploadIndex = segments.findIndex((segment, index) =>
+            ['image', 'video', 'raw'].includes(segment) && segments[index + 1] === 'upload'
+        );
+        if (uploadIndex < 0) return;
+
+        const resourceType = segments[uploadIndex];
+        let resourcePath = segments.slice(uploadIndex + 2);
+        const versionIndex = resourcePath.findIndex((segment) => /^v\d+$/.test(segment));
+        if (versionIndex >= 0) {
+            resourcePath = resourcePath.slice(versionIndex + 1);
+        } else {
+            resourcePath = resourcePath.filter((segment) => !/^[a-z]_[^/]+(?:,[^/]+)*$/.test(segment));
+        }
+
+        if (!resourcePath.length) return;
+        if (resourceType !== 'raw') {
+            const lastSegment = resourcePath[resourcePath.length - 1];
+            resourcePath[resourcePath.length - 1] = lastSegment.replace(/\.[^.]+$/, '');
+        }
+        const publicId = resourcePath.map((segment) => decodeURIComponent(segment)).join('/');
+        if (!publicId) return;
+
+        const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+        console.log(`Deleted Cloudinary resource with public ID: ${publicId}`);
         return result;
     } catch (error) {
-        console.error(`Error deleting resource with public ID ${url}:`, error);
+        console.error(`Error deleting Cloudinary resource ${url}:`, error);
         throw error;
     }
 };

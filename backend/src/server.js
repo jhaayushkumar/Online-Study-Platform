@@ -20,13 +20,32 @@ const courseRoutes = require('./routes/course');
 const contactRoutes = require('./routes/contact');
 
 
-// middleware 
-app.use(express.json()); // to parse json body
+// middleware
+app.use(express.json({
+    verify: (req, res, body) => {
+        if (req.originalUrl === '/api/v1/payment/webhook/stripe') {
+            req.rawBody = Buffer.from(body);
+        }
+    }
+}));
 app.use(cookieParser());
+const allowedOrigins = new Set(
+    [process.env.FRONTEND_URL, 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://127.0.0.1:4173']
+        .filter(Boolean)
+        .map((value) => {
+            try {
+                return new URL(value).origin;
+            } catch {
+                return value.replace(/\/$/, '');
+            }
+        })
+);
 app.use(
     cors({
-        // origin: 'http://localhost:5173', // frontend link
-        origin: "*",
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+            return callback(null, false);
+        },
         credentials: true
     })
 );

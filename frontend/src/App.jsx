@@ -35,6 +35,7 @@ const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"))
 const PaymentCancel = lazy(() => import("./pages/PaymentCancel"))
 const Dashboard = lazy(() => import("./pages/Dashboard"))
 const ViewCourse = lazy(() => import("./pages/ViewCourse"))
+const FooterInfo = lazy(() => import("./pages/FooterInfo"))
 
 // Lazy load dashboard components
 const MyProfile = lazy(() => import("./components/core/Dashboard/MyProfile"))
@@ -118,6 +119,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<About />} />
+          <Route path="/footer/:section" element={<FooterInfo />} />
           <Route path="catalog/:catalogName" element={
             <ProtectedRoute>
               <Catalog />
